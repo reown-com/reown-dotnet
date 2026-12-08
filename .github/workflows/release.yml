@@ -17,10 +17,60 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      release: ${{ steps.check.outputs.release }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+
+      - name: Install dotnet-script
+        run: |
+          dotnet tool install -g dotnet-script
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+
+      - name: Check whether the version is already released
+        id: check
+        run: |
+          VERSION=$(dotnet-script ./.github/scripts/get-version.csx)
+          if [ -z "$VERSION" ]; then
+            echo "Error: Version script returned empty value"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+          STATUS=0
+          git ls-remote --exit-code --tags origin "refs/tags/com.reown.core/$VERSION" > /dev/null || STATUS=$?
+          case $STATUS in
+            0)
+              echo "::notice::Version $VERSION is already released. Bump the version in src/Directory.Build.props to publish a new release."
+              echo "release=false" >> "$GITHUB_OUTPUT"
+              ;;
+            2)
+              echo "Version $VERSION is not released yet"
+              echo "release=true" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              exit $STATUS
+              ;;
+          esac
+
   nuget:
+    needs: check
+    if: needs.check.outputs.release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -49,9 +99,10 @@ jobs:
       - name: Push to NuGet
         env:
           NUGET_API_KEY: ${{ secrets.nuget_api_key }}
-        run: dotnet nuget push "*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
+        run: dotnet nuget push "*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
       - name: Upload build artifacts
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: build-artifacts
@@ -60,6 +111,7 @@ jobs:
             !**/test/**/bin/**/*.dll
 
   unity:
+    needs: [check, nuget]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -86,13 +138,10 @@ jobs:
           git config --global user.name "github-actions[bot]"
 
       - name: Create git tags
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
         run: |
-          set -e
-          VERSION=$(dotnet-script ./.github/scripts/get-version.csx)
-          if [ -z "$VERSION" ]; then
-            echo "Error: Version script returned empty value"
-            exit 1
-          fi
+          set -euo pipefail
           echo "Creating tags for version $VERSION"
 
           dotnet-script ./.github/scripts/get-unity-package-names.csx | while read -r package; do
@@ -101,5 +150,7 @@ jobs:
             git tag -a "$TAG" -m "Release $package version $VERSION"
           done
 
+          git rev-parse -q --verify "refs/tags/com.reown.core/$VERSION" > /dev/null
+
       - name: Push tags
-        run: git push origin --tags
+        run: git push --atomic origin --tags

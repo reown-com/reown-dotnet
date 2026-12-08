@@ -73,7 +73,7 @@ reown-dotnet/
 │   ├── workflows/                    # CI/CD automation
 │   │   ├── unity-build-test.yml      # Unity builds (Windows/Android/WebGL) + Vercel deploy
 │   │   ├── dotnet-build-test.yml     # .NET unit and integration tests
-│   │   ├── release.yml               # NuGet + Git tag releases (on merge to main)
+│   │   ├── release.yml               # NuGet + Git tag releases (on merge to main with a new version)
 │   │   ├── sync-unity-package-version.yml  # Version propagation
 │   │   ├── sonarcloud.yml            # Code quality analysis
 │   │   ├── claude-review.yml         # AI code review on PRs
@@ -316,12 +316,14 @@ com.reown.appkit.unity
 - Claude AI code review on PRs targeting `develop`, or triggered by `@claude review` comment (`claude-review.yml`)
 - Version sync: when `src/Directory.Build.props` changes, `sync-unity-package-version.yml` auto-commits version updates
 
-**Release Process (on merge to main via `release.yml`):**
-- **nuget job**: Build Release → Pack → Push `*.nupkg` to nuget.org
-- **unity job** (parallel): Create Git tags for each UPM package (format: `package-name/version`, e.g., `com.reown.appkit.unity/1.5.2`) and push to origin
-- Both jobs run concurrently with `cancel-in-progress: true`
+**Release Process (on push to main via `release.yml`):**
+- **check job**: Runs only on `main`. Reads the version and looks for the `com.reown.core/<version>` tag. If the tag exists, that version is already released and the other jobs are skipped
+- **nuget job**: Build Release → Pack → Push `*.nupkg` to nuget.org with `--skip-duplicate`, so a rerun after a partial push succeeds
+- **unity job** (after nuget): Create Git tags for each UPM package (format: `package-name/version`, e.g., `com.reown.appkit.unity/1.5.2`) and push them atomically to origin. The tags mark a finished release
+- A running release is never cancelled (`cancel-in-progress: false`); a newer push to `main` waits for it
+- To retry a failed release, use "Re-run failed jobs" on the failed run, so the retry builds from the same commit
 
-Note: The repository uses a gitflow-style workflow where `develop` is the integration branch and `main` is the release branch. PRs typically target `develop`, and releases are triggered when `develop` is merged into `main`.
+Note: The repository uses a gitflow-style workflow where `develop` is the integration branch and `main` is the release branch. PRs typically target `develop`. A release happens when a version bump reaches `main`, usually by merging `develop` into `main`. Once the current version is released, merging into `main` without a version bump, such as CI or docs changes, publishes nothing.
 
 ### PR Guidelines
 
