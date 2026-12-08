@@ -30,4 +30,7 @@ runs:
       env:
         RELAY_ENDPOINT: ${{ inputs.relay-endpoint }}
         PROJECT_ID: ${{ inputs.project-id }}
-      run: dotnet test -m:1 Reown.NoUnity.slnf --verbosity normal --filter Category=integration --framework net$(echo ${{ inputs.dotnet-version }} | cut -d'.' -f1).0
+      # --blame-hang aborts a test that is silent for 2 minutes and names it in the log,
+      # instead of hanging until the runner is shut down. No memory dump is written
+      # (dump type none): a dump would contain PROJECT_ID.
+      run: dotnet test -m:1 Reown.NoUnity.slnf --verbosity normal --filter Category=integration --framework net$(echo ${{ inputs.dotnet-version }} | cut -d'.' -f1).0 --blame-hang --blame-hang-timeout 2m --blame-hang-dump-type none

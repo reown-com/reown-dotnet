@@ -17,7 +17,7 @@ $ARGUMENTS — optional package selector:
 | `appkit` | `com.reown.appkit.unity/` | `Unity AppKit v<version>` | `--latest` | Everything that reaches Unity users: AppKit, the Unity packages, and the shared core |
 | `walletkit` | `com.reown.walletkit/` | `WalletKit v<version>` | `--latest=false` | The NuGet surface only: `src/`, excluding every `*Unity*` path |
 
-The release CI workflow tags every UPM package with the same version on each merge to `main`, so both tags always exist for a given version. Only these two get GitHub releases.
+The release CI workflow tags every UPM package with the same version when a new version reaches `main`, so both tags always exist for a given version. Only these two get GitHub releases.
 
 The Latest badge belongs on the Unity AppKit release — always pass `--latest=false` for WalletKit, otherwise the newer WalletKit release steals it.
 
@@ -186,7 +186,7 @@ After creation, show the release URL to the user.
 ### Important
 
 - Only `com.reown.appkit.unity/*` and `com.reown.walletkit/*` tags get GitHub releases. All other package tags (core, sign, dependencies, etc.) do not.
-- The tag must already exist before running this command. Tags are created by the release CI workflow when code is merged to `main`.
+- The tag must already exist before running this command. Tags are created by the release CI workflow when a version bump reaches `main`.
 - Never create or modify git tags. This command only creates GitHub releases for existing tags.
 - After creating both releases, verify the Latest badge sits on the Unity AppKit release.
 - If there are no meaningful user-facing changes (e.g., only infra/CI changes), mention this to the user and suggest whether a release is still warranted.
