@@ -38,7 +38,7 @@ jobs:
           ref: ${{ github.event_name == 'issue_comment' && format('refs/pull/{0}/merge', github.event.issue.number) || '' }}
 
       - name: Claude Review
-        uses: WalletConnect/actions/claude/auto-review@64e88f95e17885f1dbdd4728ebe462a0b04cb89d
+        uses: WalletConnect/actions/claude/auto-review@5abb91ec469d7cda794621bf8aabd220e10acb12
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           project_context: |
