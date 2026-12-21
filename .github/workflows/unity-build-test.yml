@@ -104,7 +104,7 @@ jobs:
           restore-keys: |
             Library-${{ matrix.projectPath }}-${{ matrix.testMode }}-
             Library-${{ matrix.projectPath }}-
-      - uses: game-ci/unity-test-runner@0ff419b913a3630032cbe0de48a0099b5a9f0ed9 # v4.3.1
+      - uses: game-ci/unity-test-runner@bc6f9fd0366fedf9f18b938c5e7a8e9d9714269a # v4.4.1
         id: tests
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
