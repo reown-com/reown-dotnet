@@ -8,10 +8,7 @@ on:
       - '.editorconfig'
       - '.github/ISSUE_TEMPLATE/**'
   pull_request:
-    paths-ignore:
-      - '**.md'
-      - '.editorconfig'
-      - '.github/ISSUE_TEMPLATE/**'
+    types: [opened, reopened, synchronize, ready_for_review]
   workflow_dispatch:
 
 permissions:
@@ -22,8 +19,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The path filter for pull requests is here and not on the trigger, because a required
+  # check never reports when the trigger filters out its workflow.
+  changes:
+    name: Check for .NET changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.filter.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2 # The merge commit and its parents
+      - name: Check changed files
+        id: filter
+        run: |
+          run=true
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            files=$(git diff --name-only --no-renames HEAD^1 HEAD -- . \
+              ':(exclude)*.md' ':(exclude).editorconfig' ':(exclude).github/ISSUE_TEMPLATE')
+            [ -n "$files" ] || run=false
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   test:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: changes
+    if: needs.changes.outputs.run == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     strategy:
       matrix:
         os: [ubuntu-latest]
@@ -56,3 +78,14 @@ jobs:
           type: ${{ matrix.test-type }}
           project-id: ${{ secrets.PROJECT_ID }}
           dotnet-version: ${{ matrix.dotnet-version }}
+
+  dotnet-ci:
+    name: .NET CI
+    if: always()
+    needs: [changes, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail if a job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

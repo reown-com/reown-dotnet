@@ -11,14 +11,7 @@ on:
       - 'Directory.Packages.props'
       - '!**.md'
   pull_request:
-    types: [opened, reopened, synchronize]
-    paths:
-      - 'src/**'
-      - 'sample/**'
-      - 'playground/**'
-      - 'Reown.slnx'
-      - 'Directory.Packages.props'
-      - '!**.md'
+    types: [opened, reopened, synchronize, ready_for_review]
   workflow_dispatch:
 
 permissions:
@@ -29,8 +22,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The path filter for pull requests is here and not on the trigger, because a required
+  # check never reports when the trigger filters out its workflow.
+  changes:
+    name: Check for Unity changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.filter.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2 # The merge commit and its parents
+      - name: Check changed files
+        id: filter
+        env:
+          HAS_UNITY_LICENSE: ${{ secrets.UNITY_LICENSE != '' }}
+        run: |
+          run=true
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            files=$(git diff --name-only --no-renames HEAD^1 HEAD -- src sample playground \
+              Reown.slnx Directory.Packages.props .github/workflows/unity-build-test.yml ':(exclude)*.md')
+            if [ -z "$files" ]; then
+              run=false
+            elif [ "$GITHUB_ACTOR" = "dependabot[bot]" ] && [ "$HAS_UNITY_LICENSE" != "true" ]; then
+              echo "::warning::Unity was not tested, because Dependabot runs have no UNITY_LICENSE secret. To test this update, push a commit to the branch yourself, for example with Update branch."
+              run=false
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   buildForAllSupportedPlatforms:
-    if: github.event_name != 'pull_request' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository)
+    needs: changes
+    if: needs.changes.outputs.run == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository))
     name: Build for ${{ matrix.targetPlatform }}
     runs-on: ubuntu-latest
     strategy:
@@ -75,7 +100,8 @@ jobs:
           name: Build-${{ matrix.targetPlatform }}
           path: Builds/${{ matrix.targetPlatform }}
   testAllModes:
-    if: github.event_name != 'pull_request' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository)
+    needs: changes
+    if: needs.changes.outputs.run == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository))
     name: Test in ${{ matrix.testMode }}
     runs-on: ubuntu-latest
     permissions:
@@ -152,3 +178,14 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           github-comment: true
           working-directory: ${{ github.workspace }}/Builds/WebGL/WebGL
+
+  unity-ci:
+    name: Unity CI
+    if: always()
+    needs: [changes, buildForAllSupportedPlatforms, testAllModes]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail if a job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
