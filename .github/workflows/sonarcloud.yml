@@ -25,7 +25,8 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name != 'pull_request' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository)
+    # Dependabot runs have no SONAR_TOKEN.
+    if: github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository))
     name: Build and analyze
     runs-on: ubuntu-latest
     timeout-minutes: 30
