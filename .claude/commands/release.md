@@ -99,8 +99,8 @@ Use this exact format, matching the style of previous releases. The title comes 
 
 Structure the notes using these sections (include only sections that have content):
 
-#### Section: Added / New
-New features and capabilities. Use `Added` as the section name (some older releases used `New` — prefer `Added` for consistency).
+#### Section: Added
+New features and capabilities. Name the section `Added`.
 
 For significant new features, include C# code examples showing usage. Examples should be concise, practical, and copy-pasteable. Wrap them in ```csharp blocks.
 

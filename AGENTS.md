@@ -48,17 +48,15 @@ reown-dotnet/
 ├── sample/                           # Main sample application
 │   └── Reown.AppKit.Unity/           # Primary sample app used for testing and demos
 │
-├── playground/                       # Additional Unity sample projects (10 total)
+├── playground/                       # Additional Unity sample projects
 │   ├── Reown.AbstractSample.Unity/   # Standard AppKit demo
 │   ├── Reown.Customization.Unity/    # Custom UI/branding demo
 │   ├── Reown.Playground.Unity/       # General experimentation sandbox
 │   ├── Reown.RoninSample.Unity/      # Ronin blockchain demo
 │   ├── Reown.SeiSample.Unity/        # Sei blockchain demo
-│   ├── Reown.SmartSession.Unity/     # Smart account/session demo
 │   ├── Reown.SolanaCore.Unity/       # Solana core integration demo
 │   ├── Reown.SolanaSdk.Unity/        # Solana Unity SDK adapter demo
-│   ├── Reown.UniTask.Unity/          # UniTask/async patterns demo
-│   └── Reown.ZKCandySample.Unity/    # Zero-knowledge proofs demo
+│   └── Reown.UniTask.Unity/          # UniTask/async patterns demo
 │
 ├── test/                             # Test projects (target net8.0;net9.0;net10.0)
 │   ├── Reown.Core.Common.Test/
@@ -76,7 +74,8 @@ reown-dotnet/
 │   │   ├── release.yml               # NuGet + Git tag releases (on merge to main with a new version)
 │   │   ├── sync-unity-package-version.yml  # Version propagation
 │   │   ├── sonarcloud.yml            # Code quality analysis
-│   │   └── cta.yml                   # CTA assistant automation
+│   │   ├── cta.yml                   # CTA assistant automation
+│   │   └── update-appkit-cdn.yml     # Weekly PR that bumps the @reown/appkit-cdn version
 │   ├── actions/                      # Reusable GitHub Actions
 │   │   └── test-dotnet/              # Composite action for running .NET tests
 │   └── scripts/                      # Build automation scripts (.csx)
@@ -210,14 +209,11 @@ The packages follow a layered architecture:
 - `src/Reown.Sign.Unity/Plugins/ReownWebSocket.jslib` - Custom WebSocket implementation for browser
 - `WagmiInterop` and `ModalInterop` static classes manage the C#→JS communication using `InteropService`
 
-**Initialization Flow** - `AppKitCore.InitializeAsyncCore()` creates all controllers and services sequentially, then initializes them in parallel via `Task.WhenAll`. Platform-specific services are selected at runtime using `#if UNITY_WEBGL` conditional compilation.
+**Initialization Flow** - `AppKitCore.InitializeAsyncCore()` creates all controllers and services, initializes the controllers in parallel via `Task.WhenAll`, then initializes `Evm` and, on native platforms, `Solana`. Platform-specific services are selected at compile time using `#if UNITY_WEBGL`.
 
 ### Version Management
 
-The single source of truth for version is `src/Directory.Build.props`:
-```xml
-<DefaultVersion>1.5.2</DefaultVersion>
-```
+The single source of truth for version is the `<DefaultVersion>` property in `src/Directory.Build.props`.
 
 The `.github/scripts/sync-unity-version.csx` script propagates this version to:
 - All Unity `package.json` files (version field and `com.reown.*` dependency versions)
@@ -243,7 +239,7 @@ Managed centrally in `Directory.Packages.props`. Key libraries:
 - **Nethereum** (Web3, HdWallet, Signer) - Ethereum blockchain interactions
 - **BouncyCastle.Cryptography** - Cryptographic operations
 - **Newtonsoft.Json** - JSON serialization
-- **Websocket.Client** - WebSocket relay communication
+- **System.Threading.Channels** - Message queue in the relay connection, which uses `System.Net.WebSockets.ClientWebSocket` from the base library
 - **ZXing.Net** - QR code generation
 - **xunit** + **Microsoft.NET.Test.Sdk** - Test framework
 
@@ -273,7 +269,7 @@ com.reown.appkit.unity
 
 ### Code Style
 
-- All new classes, methods, and exceptions must have XML documentation comments with clear descriptions
+- Give client-facing SDK types and members, exceptions included, XML documentation comments. Keep them concise and clear. Omit them on internal members whose purpose is obvious
 - Follow existing code conventions in each file
 - Use existing libraries and utilities rather than adding new dependencies
 - Place `using` directives at the top of files (ImplicitUsings is disabled in src projects)
@@ -308,8 +304,8 @@ com.reown.appkit.unity
 
 **Pull Request Validation:**
 - .NET unit and integration tests on Linux (`dotnet-build-test.yml`) — requires .NET 8.0.x, 9.0.x, and 10.0.x SDKs; runs across all three target frameworks
-- Unity builds for Windows, Android, WebGL using `game-ci/unity-builder` v4.5 (`unity-build-test.yml`)
-- Unity playmode and editmode tests using `game-ci/unity-test-runner` v4.3.1
+- Unity builds for Windows, Android, WebGL using `game-ci/unity-builder` (`unity-build-test.yml`)
+- Unity playmode and editmode tests using `game-ci/unity-test-runner`
 - WebGL deployment to Vercel with PR comment (runs after Unity build job)
 - SonarCloud code quality analysis with coverage collection on Linux (`sonarcloud.yml`)
 - Version sync: when `src/Directory.Build.props` changes, `sync-unity-package-version.yml` auto-commits version updates

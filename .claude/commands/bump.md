@@ -33,40 +33,42 @@ Which version bump?
 3. major → 2.0.0
 ```
 
-### 3. Update the version
+### 3. Create the branch
+
+Check for uncommitted changes first. If `git diff --quiet && git diff --cached --quiet` fails (dirty working tree), warn the user and stop — do not switch branches with uncommitted changes.
+
+Then create and switch to a new branch named `chore/version-bump` from the current `develop` branch:
+
+```
+git checkout develop && git pull origin develop && git checkout -b chore/version-bump
+```
+
+If the branch already exists locally, check if it has commits not on any remote branch (`git log chore/version-bump --not --remotes`). If it has unpushed work, warn the user and stop. Otherwise, delete it with `git branch -D chore/version-bump` and recreate.
+
+### 4. Update the version
 
 Edit `src/Directory.Build.props`, replacing the old `<DefaultVersion>` value with the new version. Use the Edit tool — do not rewrite the entire file.
 
-### 4. Create branch, commit, and PR
+### 5. Commit and open the PR
 
-Run these steps:
-
-1. Check for uncommitted changes first. If `git diff --quiet && git diff --cached --quiet` fails (dirty working tree), warn the user and stop — do not switch branches with uncommitted changes.
-
-   Then create and switch to a new branch named `chore/version-bump` from the current `develop` branch:
-   ```
-   git checkout develop && git pull origin develop && git checkout -b chore/version-bump
-   ```
-   If the branch already exists locally, check if it has commits not on any remote branch (`git log chore/version-bump --not --remotes`). If it has unpushed work, warn the user and stop. Otherwise, delete it with `git branch -D chore/version-bump` and recreate.
-
-2. Stage only `src/Directory.Build.props`:
+1. Stage only `src/Directory.Build.props`:
    ```
    git add src/Directory.Build.props
    ```
 
-3. Commit with message: `chore: version bump <new-version>`
+2. Commit with message: `chore: version bump <new-version>`
 
-4. Push the branch:
+3. Push the branch:
    ```
    git push -u origin chore/version-bump
    ```
 
-5. Create a PR against `develop`:
+4. Create a PR against `develop`:
    ```
    gh pr create --base develop --title "chore: version bump <new-version>" --body ""
    ```
 
-6. Return the PR URL to the user.
+5. Return the PR URL to the user.
 
 ### Important
 
