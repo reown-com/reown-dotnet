@@ -76,7 +76,6 @@ reown-dotnet/
 │   │   ├── release.yml               # NuGet + Git tag releases (on merge to main with a new version)
 │   │   ├── sync-unity-package-version.yml  # Version propagation
 │   │   ├── sonarcloud.yml            # Code quality analysis
-│   │   ├── claude-review.yml         # AI code review on PRs
 │   │   └── cta.yml                   # CTA assistant automation
 │   ├── actions/                      # Reusable GitHub Actions
 │   │   └── test-dotnet/              # Composite action for running .NET tests
@@ -313,7 +312,6 @@ com.reown.appkit.unity
 - Unity playmode and editmode tests using `game-ci/unity-test-runner` v4.3.1
 - WebGL deployment to Vercel with PR comment (runs after Unity build job)
 - SonarCloud code quality analysis with coverage collection on Linux (`sonarcloud.yml`)
-- Claude AI code review on PRs targeting `develop`, or triggered by `@claude review` comment (`claude-review.yml`)
 - Version sync: when `src/Directory.Build.props` changes, `sync-unity-package-version.yml` auto-commits version updates
 
 **Release Process (on push to main via `release.yml`):**
