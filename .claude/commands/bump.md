@@ -10,7 +10,7 @@ $ARGUMENTS — optional version number (e.g., `1.6.0`). If not provided, prompt 
 
 ### 1. Read the current version
 
-Read `src/Directory.Build.props` and extract the value inside `<DefaultVersion>...</DefaultVersion>`.
+Run `git fetch origin develop`, then `git show origin/develop:src/Directory.Build.props`, and extract the value inside `<DefaultVersion>...</DefaultVersion>`. The current checkout can be behind `develop`.
 
 ### 2. Determine the new version
 
@@ -37,10 +37,10 @@ Which version bump?
 
 Check for uncommitted changes first. If `git diff --quiet && git diff --cached --quiet` fails (dirty working tree), warn the user and stop — do not switch branches with uncommitted changes.
 
-Then create and switch to a new branch named `chore/version-bump` from the current `develop` branch:
+Then create and switch to a new branch named `chore/version-bump` from `origin/develop`. Do not check out `develop` itself, because git refuses when another worktree has it checked out:
 
 ```
-git checkout develop && git pull origin develop && git checkout -b chore/version-bump
+git switch --no-track -c chore/version-bump origin/develop
 ```
 
 If the branch already exists locally, check if it has commits not on any remote branch (`git log chore/version-bump --not --remotes`). If it has unpushed work, warn the user and stop. Otherwise, delete it with `git branch -D chore/version-bump` and recreate.
@@ -68,11 +68,11 @@ Edit `src/Directory.Build.props`, replacing the old `<DefaultVersion>` value wit
    gh pr create --base develop --title "chore: version bump <new-version>" --body ""
    ```
 
-5. Return the PR URL to the user.
+5. Return the PR URL to the user. Tell them that CI pushes a version sync commit to the PR, and that checks on that commit start only after they select **Approve workflows to run** on the PR.
 
 ### Important
 
 - Only commit `src/Directory.Build.props`. No other files should be staged or committed.
 - The CI pipeline (`sync-unity-package-version.yml`) will automatically propagate the version to Unity package.json files and other markers after the PR is created.
 - If there are other locally modified files, leave them as-is — do not stash, reset, or discard them.
-- After creating the PR, switch back to the branch the user was on before (usually `develop`).
+- After creating the PR, switch back to the branch the user was on before.
